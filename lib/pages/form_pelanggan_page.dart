@@ -158,8 +158,10 @@ class _FormPelangganPageState extends State<FormPelangganPage> {
 
       // 4. Mengunci titik koordinat posisi saat ini dengan akurasi tinggi.
       final Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-      );
+      locationSettings: const LocationSettings(
+      accuracy: LocationAccuracy.high,
+      ),
+);
 
       // 5. Mengisi field koordinat secara otomatis.
       if (!mounted) return;
