@@ -1,4 +1,5 @@
 
+// Mengimpor pustaka dasar Flutter, SQLite, dan path.
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
@@ -10,33 +11,27 @@ import '../models/karyawan.dart';
 import '../models/pelanggan.dart';
 import '../models/transaksi.dart';
 
-// Kelas Pengelola Basis Data Lokal SQLite (Singleton Pattern).
+// Kelas pengelola basis data lokal SQLite menggunakan Singleton Pattern.
 class DatabaseHelper {
-  // 1. INSTANSIASI TUNGGAL STATIS (SINGLETON PATTERN)
+  // 1. INSTANSIASI TUNGGAL (SINGLETON PATTERN)
   static final DatabaseHelper instance = DatabaseHelper._init();
-
   static Database? _database;
 
+  // Konstruktor privat untuk mencegah instansiasi dari luar kelas.
   DatabaseHelper._init();
 
   // 2. GETTER DATABASE ASINKRON
   Future<Database> get database async {
-    if (_database != null) {
-      await _seedProdukAwal(_database!);
-      return _database!;
-    }
+    if (_database != null) return _database!;
 
     _database = await _initDB('smartkasir.db');
-
-    await _seedProdukAwal(_database!);
-
     return _database!;
   }
 
-  // 3. INISIALISASI DATABASE (WEB DAN MOBILE)
+  // 3. INISIALISASI DATABASE UNTUK WEB DAN MOBILE
   Future<Database> _initDB(String filePath) async {
     if (kIsWeb) {
-      // Mengaktifkan driver SQLite WebAssembly untuk Google Chrome.
+      // Menggunakan driver SQLite WebAssembly untuk platform web.
       databaseFactory = databaseFactoryFfiWeb;
 
       return await databaseFactory.openDatabase(
@@ -48,7 +43,7 @@ class DatabaseHelper {
         ),
       );
     } else {
-      // Menggunakan lokasi database bawaan Android / iOS.
+      // Menggunakan direktori database bawaan perangkat.
       final dbPath = await getDatabasesPath();
       final path = join(dbPath, filePath);
 
@@ -61,11 +56,10 @@ class DatabaseHelper {
     }
   }
 
-  // 4. SEEDING DATA PRODUK AWAL
+  // SEEDING DATA PRODUK AWAL
   Future<void> _seedProdukAwal(Database db) async {
     try {
-      final count =
-          Sqflite.firstIntValue(
+      final count = Sqflite.firstIntValue(
             await db.rawQuery('SELECT COUNT(*) FROM produk'),
           ) ??
           0;
@@ -76,11 +70,11 @@ class DatabaseHelper {
         }
       }
     } catch (_) {
-      // Mengabaikan jika tabel produk belum terbentuk.
+      // Mengabaikan proses seeding jika tabel produk belum tersedia.
     }
   }
 
-  // 5. PEMBUATAN STRUKTUR TABEL DATABASE
+  // 4. PEMBUATAN STRUKTUR TABEL DATABASE
   Future<void> _createDB(Database db, int version) async {
     // Tabel Produk (Modul M11).
     await db.execute('''
@@ -108,7 +102,7 @@ class DatabaseHelper {
       )
     ''');
 
-    // Tabel Pelanggan (Modul M13).
+    // Tabel Pelanggan dan Geolocation (Modul M13).
     await db.execute('''
       CREATE TABLE pelanggan (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -157,7 +151,7 @@ class DatabaseHelper {
     // Seeding data produk awal.
     await _seedProdukAwal(db);
 
-    // Seeding data karyawan default.
+    // Seeding karyawan default.
     await db.rawInsert('''
       INSERT INTO karyawan (nama_karyawan, pin, peran)
       VALUES ('Ahmad Kasir', '1234', 'Kasir')
@@ -168,55 +162,36 @@ class DatabaseHelper {
       VALUES ('Siti Supervisor', '8888', 'Manajer')
     ''');
 
-    // Seeding data pelanggan pertama.
+    // Seeding pelanggan wilayah Banjarmasin.
     await db.rawInsert('''
       INSERT INTO pelanggan (
-        kode_pelanggan,
-        nama_pelanggan,
-        nomor_wa,
-        alamat,
-        latitude,
-        longitude,
-        created_at
+        kode_pelanggan, nama_pelanggan, nomor_wa,
+        alamat, latitude, longitude, created_at
       )
       VALUES (
-        'CUST-001',
-        'Warung Bu Siti',
-        '081234567890',
+        'CUST-001', 'Warung Bu Siti', '081234567890',
         'Jl. Hasan Basri No. 12, Banjarmasin',
-        -3.298280,
-        114.588820,
-        '2026-11-01 09:00:00'
+        3.298280, 114.588820, '2026-11-01 09:00:00'
       )
     ''');
 
-    // Seeding data pelanggan kedua.
     await db.rawInsert('''
       INSERT INTO pelanggan (
-        kode_pelanggan,
-        nama_pelanggan,
-        nomor_wa,
-        alamat,
-        latitude,
-        longitude,
-        created_at
+        kode_pelanggan, nama_pelanggan, nomor_wa,
+        alamat, latitude, longitude, created_at
       )
       VALUES (
-        'CUST-002',
-        'Budi Santoso',
-        '085712345678',
+        'CUST-002', 'Budi Santoso', '085712345678',
         'Jl. Kayu Tangi II No. 45, Banjarmasin',
-        -3.295410,
-        114.582150,
-        '2026-11-02 10:30:00'
+        3.295410, 114.582150, '2026-11-02 10:30:00'
       )
     ''');
 
-    // Seeding dua transaksi awal untuk demonstrasi.
+    // Seeding transaksi awal untuk demonstrasi.
     await _seedTransaksiAwal(db);
   }
 
-  // 6. SEEDING DUA TRANSAKSI AWAL
+  // SEEDING DUA TRANSAKSI AWAL
   Future<void> _seedTransaksiAwal(Database db) async {
     try {
       final now = DateTime.now();
@@ -230,140 +205,82 @@ class DatabaseHelper {
       // Transaksi pertama.
       final idT1 = await db.rawInsert('''
         INSERT INTO transaksi (
-          nomor_faktur,
-          tanggal_transaksi,
-          id_karyawan,
-          id_pelanggan,
-          total_item,
-          total_belanja,
-          nominal_bayar,
-          nominal_kembali,
-          metode_pembayaran,
-          status_transaksi
+          nomor_faktur, tanggal_transaksi, id_karyawan,
+          id_pelanggan, total_item, total_belanja,
+          nominal_bayar, nominal_kembali,
+          metode_pembayaran, status_transaksi
         )
         VALUES (
-          'INV-$dateCode-001',
-          '$tglStr',
-          1,
-          1,
-          2,
-          33000,
-          50000,
-          17000,
-          'TUNAI',
-          'SELESAI'
+          'INV-$dateCode-001', '$tglStr',
+          1, 1, 2, 33000, 50000, 17000,
+          'TUNAI', 'SELESAI'
         )
       ''');
 
       await db.rawInsert('''
         INSERT INTO detail_transaksi (
-          id_transaksi,
-          id_produk,
-          nama_produk,
-          harga_satuan,
-          jumlah_qty,
-          subtotal
+          id_transaksi, id_produk, nama_produk,
+          harga_satuan, jumlah_qty, subtotal
         )
         VALUES (
-          $idT1,
-          1,
-          'Kopi Susu Gula Aren 250ml',
-          18000,
-          1,
-          18000
+          $idT1, 1, 'Kopi Susu Gula Aren 250ml',
+          18000, 1, 18000
         )
       ''');
 
       await db.rawInsert('''
         INSERT INTO detail_transaksi (
-          id_transaksi,
-          id_produk,
-          nama_produk,
-          harga_satuan,
-          jumlah_qty,
-          subtotal
+          id_transaksi, id_produk, nama_produk,
+          harga_satuan, jumlah_qty, subtotal
         )
         VALUES (
-          $idT1,
-          2,
-          'Roti Bakar Cokelat Keju',
-          15000,
-          1,
-          15000
+          $idT1, 2, 'Roti Bakar Cokelat Keju',
+          15000, 1, 15000
         )
       ''');
 
       // Transaksi kedua.
       final idT2 = await db.rawInsert('''
         INSERT INTO transaksi (
-          nomor_faktur,
-          tanggal_transaksi,
-          id_karyawan,
-          id_pelanggan,
-          total_item,
-          total_belanja,
-          nominal_bayar,
-          nominal_kembali,
-          metode_pembayaran,
-          status_transaksi
+          nomor_faktur, tanggal_transaksi, id_karyawan,
+          id_pelanggan, total_item, total_belanja,
+          nominal_bayar, nominal_kembali,
+          metode_pembayaran, status_transaksi
         )
         VALUES (
-          'INV-$dateCode-002',
-          '$tglStr',
-          1,
-          2,
-          3,
-          29000,
-          30000,
-          1000,
-          'TUNAI',
-          'SELESAI'
+          'INV-$dateCode-002', '$tglStr',
+          1, 2, 3, 29000, 30000, 1000,
+          'TUNAI', 'SELESAI'
         )
       ''');
 
       await db.rawInsert('''
         INSERT INTO detail_transaksi (
-          id_transaksi,
-          id_produk,
-          nama_produk,
-          harga_satuan,
-          jumlah_qty,
-          subtotal
+          id_transaksi, id_produk, nama_produk,
+          harga_satuan, jumlah_qty, subtotal
         )
         VALUES (
-          $idT2,
-          4,
-          'Air Mineral 600ml',
-          5000,
-          1,
-          5000
+          $idT2, 4, 'Air Mineral 600ml',
+          5000, 1, 5000
         )
       ''');
 
       await db.rawInsert('''
         INSERT INTO detail_transaksi (
-          id_transaksi,
-          id_produk,
-          nama_produk,
-          harga_satuan,
-          jumlah_qty,
-          subtotal
+          id_transaksi, id_produk, nama_produk,
+          harga_satuan, jumlah_qty, subtotal
         )
         VALUES (
-          $idT2,
-          5,
-          'Keripik Kentang Balado 100g',
-          12000,
-          2,
-          24000
+          $idT2, 5, 'Keripik Kentang Balado 100g',
+          12000, 2, 24000
         )
       ''');
     } catch (_) {
-      // Mengabaikan jika transaksi contoh sudah tersedia.
+      // Mengabaikan seeding jika data transaksi sudah tersedia.
     }
   }
 
-  // 7. MIGRASI DATABASE VERSI 1 SAMPAI VERSI 4
+  // 5. MIGRASI SKEMA DATABASE BERTAHAP (VERSI 1-4)
   Future<void> _onUpgradeDB(
     Database db,
     int oldVersion,
@@ -387,7 +304,7 @@ class DatabaseHelper {
 
     await _seedProdukAwal(db);
 
-    // Migrasi versi 1 ke versi 2: Tabel Karyawan.
+    // Migrasi tabel karyawan (versi 2).
     if (oldVersion < 2) {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS karyawan (
@@ -398,8 +315,7 @@ class DatabaseHelper {
         )
       ''');
 
-      final countKaryawan =
-          Sqflite.firstIntValue(
+      final countKaryawan = Sqflite.firstIntValue(
             await db.rawQuery('SELECT COUNT(*) FROM karyawan'),
           ) ??
           0;
@@ -417,7 +333,7 @@ class DatabaseHelper {
       }
     }
 
-    // Migrasi versi 2 ke versi 3: Tabel Pelanggan.
+    // Migrasi tabel pelanggan (versi 3).
     if (oldVersion < 3) {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS pelanggan (
@@ -432,8 +348,7 @@ class DatabaseHelper {
         )
       ''');
 
-      final countPelanggan =
-          Sqflite.firstIntValue(
+      final countPelanggan = Sqflite.firstIntValue(
             await db.rawQuery('SELECT COUNT(*) FROM pelanggan'),
           ) ??
           0;
@@ -441,49 +356,31 @@ class DatabaseHelper {
       if (countPelanggan == 0) {
         await db.rawInsert('''
           INSERT INTO pelanggan (
-            kode_pelanggan,
-            nama_pelanggan,
-            nomor_wa,
-            alamat,
-            latitude,
-            longitude,
-            created_at
+            kode_pelanggan, nama_pelanggan, nomor_wa,
+            alamat, latitude, longitude, created_at
           )
           VALUES (
-            'CUST-001',
-            'Warung Bu Siti',
-            '081234567890',
+            'CUST-001', 'Warung Bu Siti', '081234567890',
             'Jl. Hasan Basri No. 12, Banjarmasin',
-            -3.298280,
-            114.588820,
-            '2026-11-01 09:00:00'
+            3.298280, 114.588820, '2026-11-01 09:00:00'
           )
         ''');
 
         await db.rawInsert('''
           INSERT INTO pelanggan (
-            kode_pelanggan,
-            nama_pelanggan,
-            nomor_wa,
-            alamat,
-            latitude,
-            longitude,
-            created_at
+            kode_pelanggan, nama_pelanggan, nomor_wa,
+            alamat, latitude, longitude, created_at
           )
           VALUES (
-            'CUST-002',
-            'Budi Santoso',
-            '085712345678',
+            'CUST-002', 'Budi Santoso', '085712345678',
             'Jl. Kayu Tangi II No. 45, Banjarmasin',
-            -3.295410,
-            114.582150,
-            '2026-11-02 10:30:00'
+            3.295410, 114.582150, '2026-11-02 10:30:00'
           )
         ''');
       }
     }
 
-    // Migrasi versi 3 ke versi 4: Tabel Transaksi.
+    // Migrasi tabel transaksi dan detail transaksi (versi 4).
     if (oldVersion < 4) {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS transaksi (
@@ -515,8 +412,7 @@ class DatabaseHelper {
         )
       ''');
 
-      final countTrx =
-          Sqflite.firstIntValue(
+      final countTrx = Sqflite.firstIntValue(
             await db.rawQuery('SELECT COUNT(*) FROM transaksi'),
           ) ??
           0;
@@ -527,12 +423,11 @@ class DatabaseHelper {
     }
   }
 
-  // ======================================================
-  // 8. METODE TRANSAKSI POS DAN DETAIL TRANSAKSI
-  // ======================================================
+  // ==========================================
+  // METODE TRANSAKSI POS DAN DETAIL (MODUL M14)
+  // ==========================================
 
-  // Menyimpan transaksi menggunakan mekanisme ACID.
-  // Meliputi transaksi induk, detail transaksi, dan pemotongan stok.
+  // Menyimpan transaksi induk, detail, dan mengurangi stok secara otomatis.
   Future<int> simpanTransaksi(
     Transaksi transaksi,
     List<DetailTransaksi> details,
@@ -540,13 +435,13 @@ class DatabaseHelper {
     final db = await instance.database;
 
     return await db.transaction<int>((txn) async {
-      // 1. Menyimpan transaksi induk.
+      // Menyimpan data transaksi induk.
       final idTransaksi = await txn.insert(
         'transaksi',
         transaksi.toMap(),
       );
 
-      // 2. Menyimpan detail transaksi dan memotong stok.
+      // Menyimpan detail transaksi dan mengurangi stok produk.
       for (final item in details) {
         final detailWithId = DetailTransaksi(
           idTransaksi: idTransaksi,
@@ -562,7 +457,6 @@ class DatabaseHelper {
           detailWithId.toMap(),
         );
 
-        // Pemotongan stok otomatis pada tabel produk.
         await txn.rawUpdate(
           '''
           UPDATE produk
@@ -577,7 +471,7 @@ class DatabaseHelper {
     });
   }
 
-  // Mengambil seluruh riwayat transaksi beserta nama kasir dan pelanggan.
+  // Mengambil seluruh transaksi beserta nama kasir dan pelanggan.
   Future<List<Transaksi>> getAllTransaksi() async {
     final db = await instance.database;
 
@@ -595,7 +489,7 @@ class DatabaseHelper {
     return result.map((json) => Transaksi.fromMap(json)).toList();
   }
 
-  // Mengambil detail belanja berdasarkan ID transaksi.
+  // Mengambil detail barang berdasarkan ID transaksi.
   Future<List<DetailTransaksi>> getDetailTransaksi(
     int idTransaksi,
   ) async {
@@ -608,13 +502,14 @@ class DatabaseHelper {
       orderBy: 'id ASC',
     );
 
-    return result.map((json) => DetailTransaksi.fromMap(json)).toList();
+    return result
+        .map((json) => DetailTransaksi.fromMap(json))
+        .toList();
   }
 
   // Menghitung ringkasan omzet hari ini.
   Future<Map<String, dynamic>> getRingkasanOmzetHariIni() async {
     final db = await instance.database;
-
     final now = DateTime.now();
 
     final todayPrefix =
@@ -636,11 +531,9 @@ class DatabaseHelper {
 
     if (result.isNotEmpty) {
       return {
-        'total_omzet':
-            (result[0]['total_omzet'] as num).toDouble(),
+        'total_omzet': (result[0]['total_omzet'] as num).toDouble(),
         'total_transaksi': result[0]['total_transaksi'] as int,
-        'total_item_terjual':
-            result[0]['total_item_terjual'] as int,
+        'total_item_terjual': result[0]['total_item_terjual'] as int,
       };
     }
 
@@ -651,11 +544,9 @@ class DatabaseHelper {
     };
   }
 
-  // Membuat nomor faktur unik berdasarkan tanggal.
-  // Format: INV-YYYYMMDD-001.
+  // Membuat nomor faktur unik dengan format INV-YYYYMMDD-001.
   Future<String> generateNomorFaktur() async {
     final db = await instance.database;
-
     final now = DateTime.now();
 
     final dateCode =
@@ -672,20 +563,42 @@ class DatabaseHelper {
       ['INV-$dateCode-%'],
     );
 
-    final count = (result[0]['count_today'] as int? ?? 0) + 1;
-
+    final count = (result.first['count_today'] as int? ?? 0) + 1;
     final counterStr = count.toString().padLeft(3, '0');
 
     return 'INV-$dateCode-$counterStr';
   }
 
-  // ======================================================
-  // 9. METODE CRUD TABEL PRODUK (MODUL M11)
-  // ======================================================
+  // Mengambil daftar produk terlaris untuk analitik M15.
+  Future<List<Map<String, dynamic>>> getTopProdukTerlaris({
+    int limit = 5,
+  }) async {
+    final db = await instance.database;
+
+    final result = await db.rawQuery(
+      '''
+      SELECT
+        id_produk,
+        nama_produk,
+        COALESCE(SUM(jumlah_qty), 0) AS total_qty,
+        COALESCE(SUM(subtotal), 0) AS total_omzet
+      FROM detail_transaksi
+      GROUP BY id_produk, nama_produk
+      ORDER BY total_qty DESC, total_omzet DESC
+      LIMIT ?
+      ''',
+      [limit],
+    );
+
+    return result;
+  }
+
+  // ==========================================
+  // METODE CRUD: TABEL PRODUK (MODUL M11)
+  // ==========================================
 
   Future<int> insertProduk(Produk produk) async {
     final db = await instance.database;
-
     return await db.insert('produk', produk.toMap());
   }
 
@@ -701,11 +614,11 @@ class DatabaseHelper {
   }
 
   Future<List<Produk>> getProdukByKategori(String kategori) async {
-    final db = await instance.database;
-
     if (kategori == 'Semua') {
       return await getAllProduk();
     }
+
+    final db = await instance.database;
 
     final result = await db.query(
       'produk',
@@ -751,24 +664,17 @@ class DatabaseHelper {
     );
   }
 
-  Future<int> countProduk() async {
-    final db = await instance.database;
-
-    final result = await db.rawQuery(
-      'SELECT COUNT(*) as total FROM produk',
-    );
-
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
-  // ======================================================
-  // 10. METODE CRUD TABEL KARYAWAN (MODUL M12)
-  // ======================================================
+  // ==========================================
+  // METODE CRUD: TABEL KARYAWAN (MODUL M12)
+  // ==========================================
 
   Future<int> insertKaryawan(Karyawan karyawan) async {
     final db = await instance.database;
 
-    return await db.insert('karyawan', karyawan.toMap());
+    return await db.insert(
+      'karyawan',
+      karyawan.toMap(),
+    );
   }
 
   Future<List<Karyawan>> getAllKaryawan() async {
@@ -803,14 +709,17 @@ class DatabaseHelper {
     );
   }
 
-  // ======================================================
-  // 11. METODE CRUD TABEL PELANGGAN (MODUL M13)
-  // ======================================================
+  // ==========================================
+  // METODE CRUD: TABEL PELANGGAN (MODUL M13)
+  // ==========================================
 
   Future<int> insertPelanggan(Pelanggan pelanggan) async {
     final db = await instance.database;
 
-    return await db.insert('pelanggan', pelanggan.toMap());
+    return await db.insert(
+      'pelanggan',
+      pelanggan.toMap(),
+    );
   }
 
   Future<List<Pelanggan>> getAllPelanggan() async {
@@ -829,8 +738,11 @@ class DatabaseHelper {
 
     final result = await db.query(
       'pelanggan',
-      where:
-          'nama_pelanggan LIKE ? OR nomor_wa LIKE ? OR kode_pelanggan LIKE ?',
+      where: '''
+        nama_pelanggan LIKE ?
+        OR nomor_wa LIKE ?
+        OR kode_pelanggan LIKE ?
+      ''',
       whereArgs: [
         '%$keyword%',
         '%$keyword%',
@@ -863,12 +775,14 @@ class DatabaseHelper {
     );
   }
 
+  // Menghitung jumlah seluruh pelanggan.
   Future<int> getJumlahPelanggan() async {
     final db = await instance.database;
 
     final count = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT COUNT(*) FROM pelanggan'),
-    ) ?? 0;
+          await db.rawQuery('SELECT COUNT(*) FROM pelanggan'),
+        ) ??
+        0;
 
     return count;
   }
